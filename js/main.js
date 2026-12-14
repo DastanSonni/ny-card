@@ -1,8 +1,9 @@
 // Сцена: букет парит на подиуме под прожекторами, при скролле камера «идёт» к нему,
 // затем он кружится по часовой с историями, в конце финальная надпись.
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,$=id=>document.getElementById(id);
+if(!document.createElement('canvas').getContext('webgl')){$('err').textContent='Браузер не тянет 3D. Открой ссылку в Chrome или Safari.';throw new Error('no webgl');}
 const rd=new T.WebGLRenderer({antialias:true,alpha:true});
-rd.setPixelRatio(Math.min(devicePixelRatio,2));rd.outputEncoding=T.sRGBEncoding;
+const small=Math.min(innerWidth,innerHeight)<700;rd.setPixelRatio(Math.min(devicePixelRatio,small?1.75:2));rd.outputEncoding=T.sRGBEncoding;
 rd.toneMapping=T.ACESFilmicToneMapping;rd.toneMappingExposure=1.05;
 rd.shadowMap.enabled=true;rd.shadowMap.type=T.PCFSoftShadowMap;
 document.body.appendChild(rd.domElement);
@@ -11,7 +12,7 @@ const scene=new T.Scene(),cam=new T.PerspectiveCamera(34,1,.1,200);
 // свет: приглушённый общий + три цветных прожектора, которые кружат вокруг букета
 scene.add(new T.HemisphereLight(0xaab8d8,0x120c10,.4));
 const key=new T.DirectionalLight(0xffdcb4,1.6);key.position.set(4,10,7);key.castShadow=true;
-key.shadow.mapSize.set(2048,2048);key.shadow.bias=-.0006;key.shadow.normalBias=.03;
+key.shadow.mapSize.set(small?1024:2048,small?1024:2048);key.shadow.bias=-.0006;key.shadow.normalBias=.03;
 Object.assign(key.shadow.camera,{left:-7,right:7,top:7,bottom:-7,near:1,far:40});scene.add(key);
 const rim=new T.DirectionalLight(0x74d8cf,.9);rim.position.set(-6,3,-5);scene.add(rim);
 const AIM=V(0,-.4,0),SI=[1.9,1.3,1.2];
@@ -77,6 +78,8 @@ function fxStep(dt,t){
 
 // конверт: появляется в финале, по тапу развязывается лента, открывается клапан, выезжает письмо
 const env=$('env'),lt=$('letter');let opened=false;
+function showLetter(){lt.classList.add('show');document.body.style.overflow='hidden';}
+function hideLetter(){lt.classList.remove('show');document.body.style.overflow='';}
 (function(){
   const L=CONFIG.letter;$('lh').textContent=L.title;$('ls').textContent=L.sign;
   L.text.forEach((t,i)=>{
@@ -86,16 +89,16 @@ const env=$('env'),lt=$('letter');let opened=false;
 })();
 function openEnv(){
   if(!env.classList.contains('show'))return;
-  if(opened){lt.classList.add('show');return;}
+  if(opened){showLetter();return;}
   opened=true;const eb=env.firstElementChild,add=(c,ms)=>setTimeout(()=>eb.classList.add(c),ms);
   add('untie',0);add('open',600);add('flapback',1000);add('out',1200);
   [300,600,950,1300].forEach(d=>setTimeout(()=>{const r=eb.getBoundingClientRect();
     burst((r.left+r.width/2+R(-60,60))*dpr,(r.top+r.height/2+R(-40,40))*dpr,FCOL[Math.floor(rnd()*FCOL.length)]);},d));
-  setTimeout(()=>lt.classList.add('show'),2400);
+  setTimeout(showLetter,2400);
 }
 env.addEventListener('click',openEnv);
 env.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openEnv();}});
-$('lx').addEventListener('click',()=>lt.classList.remove('show'));
+$('lx').addEventListener('click',hideLetter);lt.addEventListener('click',e=>{if(e.target===lt)hideLetter();});addEventListener('keydown',e=>{if(e.key==='Escape')hideLetter();});
 
 // для каждой истории выбираем крупный цветок и считаем угол, при котором он смотрит на камеру
 const ST=CONFIG.stories,A=[],RX=[];
@@ -125,12 +128,21 @@ function scrollStep(t){
   $('end').classList.toggle('show',fin>.3);$('env').classList.toggle('show',fin>.6&&document.body.classList.contains('on'));
 }
 
+// музыка: плавное включение, кнопка паузы, пауза при сворачивании вкладки
+const bgm=$('bgm'),snd=$('snd');let want=false,vt=0;
+if(!CONFIG.audio)snd.style.display='none';
+function ramp(){clearInterval(vt);vt=setInterval(()=>{bgm.volume=Math.min(.7,bgm.volume+.03);if(bgm.volume>=.7)clearInterval(vt);},120);}
+function musicOn(){want=true;snd.classList.remove('off');try{bgm.volume=0;}catch(e){}bgm.play().then(ramp).catch(()=>{want=false;snd.classList.add('off');});}
+function musicOff(){want=false;clearInterval(vt);bgm.pause();snd.classList.add('off');}
+snd.addEventListener('click',()=>want?musicOff():musicOn());
+document.addEventListener('visibilitychange',()=>{if(!CONFIG.audio||!document.body.classList.contains('on'))return;if(document.hidden)bgm.pause();else if(want)bgm.play().catch(()=>{});});
+
 // вход: логин + пароль, затем музыка, зажигаются прожекторы и раскрываются цветы
 function enter(){
   if($('u').value.trim().toLowerCase()===CONFIG.login&&$('pw').value.trim()===CONFIG.password){
     $('gate').classList.add('off');document.body.classList.add('on');T0=clk.elapsedTime;scrollTo(0,0);
-    if(CONFIG.audio){$('bgm').src=CONFIG.audio;$('bgm').play().catch(()=>{});}
-  }else $('err').textContent='не то. подумай ещё';
+    if(CONFIG.audio){bgm.src=CONFIG.audio;musicOn();}
+  }else{$('err').textContent='не то. подумай ещё';document.querySelectorAll('.login label').forEach(e=>{e.classList.remove('shake');void e.offsetWidth;e.classList.add('shake');});}
 }
 $('go').onclick=enter;['u','pw'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')enter();}));
 
