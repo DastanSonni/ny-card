@@ -148,8 +148,8 @@ body.on #snd{opacity:.85;pointer-events:auto}
   <div class="lid"><div class="bezel"><div class="screen">
     <div class="ttl" style="--n:11">КАКИЕ ЛЮДИ?</div>
     <div class="login">
-      <label>ЛОГИН&gt;<input id="u" placeholder="логин" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-      <label>ПАРОЛЬ&gt;<input id="pw" type="password" placeholder="пароль"></label>
+      <label>ЛОГИН&gt;<input id="u" inputmode="numeric" pattern="[0-9]*" placeholder="логин" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label>ПАРОЛЬ&gt;<input id="pw" type="password" inputmode="numeric" pattern="[0-9]*" placeholder="пароль"></label>
       <button id="go">[ ВХОД ]</button>
       <div id="err"></div>
     </div>
@@ -180,6 +180,8 @@ body.on #snd{opacity:.85;pointer-events:auto}
 <script>
 // тап по экрану пропускает заставку
 const g=document.getElementById('gate');g.addEventListener('pointerdown',()=>g.classList.add('skip'));
+// логин и пароль: только цифры
+['u','pw'].forEach(id=>{const f=document.getElementById(id);f.addEventListener('input',()=>{const v=f.value.replace(/[^0-9]/g,'');if(v!==f.value)f.value=v;});});
 // финальная надпись: каждая буква отдельно, чтобы появлялись по очереди
 (function(){const m=document.getElementById('msg'),w=m.textContent;m.textContent='';
   [...w].forEach((ch,i)=>{const e=document.createElement('i');e.textContent=ch===' '?'\u00a0':ch;e.style.setProperty('--i',i);m.appendChild(e);});})();
