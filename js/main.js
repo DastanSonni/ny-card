@@ -8,7 +8,7 @@ const T = THREE, TAU = Math.PI * 2, $ = id => document.getElementById(id);
 const CFG = (typeof CONFIG !== 'undefined') ? CONFIG : {};
 const NAME = CFG.name || (CFG.letter && /Фатима/.test(CFG.letter.title || '') ? 'Фатима' : 'Фатима');
 const YEAR = CFG.year || '2027';
-const STORIES = CFG.stories || ['…'];
+const STORIES = (CFG.stories || ['…']).map(s => typeof s === 'string' ? { text: s } : s);
 const LETTER = CFG.letter || { title: '', text: [], sign: '' };
 const REACT = CFG.reactive !== false;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -169,6 +169,8 @@ const S = STORIES.length, A = [], RX = [], FH = [];
   STORIES.forEach((_, k) => {
     const want = -k * TAU / S, target = k * TAU / S;
     let bi = -1, bd = 9;
+    const free = heads.some((h, i) => !used.has(i) && 'RMHA'.includes(h.type) && h.pol >= .4);
+    if (!free) used.clear(); /* историй больше, чем цветов: идём по второму кругу */
     heads.forEach((h, i) => {
       if (used.has(i) || !'RMHA'.includes(h.type) || h.pol < .4) return;
       let d = ((h.az - target) % TAU + TAU) % TAU; if (d > Math.PI) d -= TAU;
@@ -183,6 +185,9 @@ const S = STORIES.length, A = [], RX = [], FH = [];
 const FINAL_Y = (() => { const a = A[S - 1]; let f = Math.floor(a / TAU) * TAU; if (a - f < .6) f -= TAU; return f; })();
 
 /* ---------- скролл ---------- */
+/* длина прокрутки в vh: подход к букету, по шагу на историю, финал */
+const L1 = 150, L2 = Math.max(1, S - 1) * 76, L3 = 72, LT = L1 + L2 + L3;
+$('spacer').style.height = (LT + 100) + 'vh';
 let rx = .12, ry = 0, tx = .12, ty = 0, zoom = 2, ch = 4.8, cy = -1, pa = 0, T0 = 1e9, cur = -1, pS = 0, uS = 0;
 const dots = $('dots');
 for (let i = 0; i < S; i++) { const d = document.createElement('i'); dots.appendChild(d); }
@@ -190,8 +195,8 @@ function scrollStep(t, dt) {
   const m = document.documentElement.scrollHeight - innerHeight, pt = m > 0 ? cl(scrollY / m, 0, 1) : 0;
   pS += (pt - pS) * (1 - Math.exp(-dt * (reduce ? 60 : 7)));
   const p = pS;
-  pa = cl(p / .25, 0, 1); const ap = sstep(pa), ps = cl((p - .25) / .63, 0, 1), u = ps * (S - 1), i = Math.min(Math.floor(u), Math.max(0, S - 2)), f = u - i;
-  const s = sstep((f - .25) / .5), fin = cl((p - .88) / .12, 0, 1), fs = sstep(fin);
+  pa = cl(p * LT / L1, 0, 1); const ap = sstep(pa), ps = cl((p * LT - L1) / L2, 0, 1), u = ps * (S - 1), i = Math.min(Math.floor(u), Math.max(0, S - 2)), f = u - i;
+  const s = sstep((f - .25) / .5), fin = cl((p * LT - L1 - L2) / L3, 0, 1), fs = sstep(fin);
   uS = u; FIN = fin;
   const a0 = A[i], a1 = A[Math.min(i + 1, S - 1)], r0 = RX[i], r1 = RX[Math.min(i + 1, S - 1)];
   ty = a0 + (a1 - a0) * s + Math.sin(t * .4) * .5 * (1 - ap);
@@ -210,8 +215,14 @@ function scrollStep(t, dt) {
   env.classList.toggle('show', fin > .6 && on());
 }
 let tyTimer = 0;
-function typeStory(txt) {
-  clearInterval(tyTimer); const el = $('story'); el.textContent = ''; let i = 0;
+const stText = document.createElement('span'), stPics = STORIES.map(s => {
+  if (!s.photo) return null;
+  const im = new Image(); im.src = s.photo; im.alt = ''; im.hidden = true; $('story').appendChild(im); return im;
+});
+$('story').appendChild(stText);
+function typeStory(st) {
+  const txt = st.text || '', el = stText; clearInterval(tyTimer); el.textContent = ''; let i = 0;
+  stPics.forEach((im, k) => { if (im) im.hidden = STORIES[k] !== st; });
   if (reduce) { el.textContent = txt; return; }
   tyTimer = setInterval(() => { el.textContent = txt.slice(0, ++i) + (i < txt.length ? '▌' : ''); if (i >= txt.length) clearInterval(tyTimer); }, 24);
 }
